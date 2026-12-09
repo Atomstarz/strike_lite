@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Strike Lite
+GenericName=Tactical shooter
+Comment=Tactical 5v5 shooter against bots
+Exec=strike-lite
+Icon=strike-lite
+Terminal=false
+Categories=Game;ActionGame;
+Keywords=shooter;fps;cs;
+StartupWMClass=Strike Lite

@@ -1,0 +1,21 @@
+# Сборка и артефакты
+build*/
+dist/
+tools/
+*.o
+*.obj
+*.exe
+*.AppImage
+# Настройки, логи и дампы, созданные при запуске из папки проекта
+settings.cfg
+weapons.cfg
+weapons.cfg.old
+movement.cfg
+data/
+game.log*
+crash.*
+# IDE
+.vscode/
+.idea/
+*.user
+CMakeUserPresets.json

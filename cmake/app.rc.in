@@ -1,0 +1,34 @@
+// Ресурсы Windows: иконка, манифест, версия. Генерируется CMake (версия берётся из project()).
+#include <winresrc.h>
+
+IDI_ICON1 ICON "@STRIKE_ICON_PATH@"
+1 RT_MANIFEST "@STRIKE_MANIFEST_PATH@"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+ PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "@STRIKE_COMPANY@"
+            VALUE "FileDescription",  "Strike Lite"
+            VALUE "FileVersion",      "@PROJECT_VERSION@"
+            VALUE "InternalName",     "StrikeLite"
+            VALUE "LegalCopyright",   "@STRIKE_COPYRIGHT@"
+            VALUE "OriginalFilename", "StrikeLite.exe"
+            VALUE "ProductName",      "Strike Lite"
+            VALUE "ProductVersion",   "@PROJECT_VERSION@ (@STRIKE_GIT_HASH@)"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

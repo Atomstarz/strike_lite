@@ -1,0 +1,20 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+  "configurePresets": [
+    { "name": "linux-release", "displayName": "Linux Release (GCC/Clang)", "binaryDir": "${sourceDir}/build-linux",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } },
+    { "name": "linux-debug", "displayName": "Linux Debug", "binaryDir": "${sourceDir}/build-linux-debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
+    { "name": "mingw-release", "displayName": "Windows x64 Release (кросс-сборка MinGW-w64 с Linux)",
+      "binaryDir": "${sourceDir}/build-win", "toolchainFile": "${sourceDir}/cmake/toolchain-mingw.cmake",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "BUILD_MOVEMENT_TEST": "OFF" } },
+    { "name": "msvc-release", "displayName": "Windows x64 (Visual Studio 2022)", "generator": "Visual Studio 17 2022",
+      "architecture": "x64", "binaryDir": "${sourceDir}/build-msvc" }
+  ],
+  "buildPresets": [
+    { "name": "linux-release", "configurePreset": "linux-release", "targets": ["game"] },
+    { "name": "mingw-release", "configurePreset": "mingw-release", "targets": ["game"] },
+    { "name": "msvc-release", "configurePreset": "msvc-release", "configuration": "Release", "targets": ["game"] }
+  ]
+}
