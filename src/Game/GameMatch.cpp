@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include "Game/Game.h"
+#include "Engine/Log.h"
 #include "raylib.h"
 #include "Math/Rng.h"
 
@@ -48,8 +49,16 @@ void Game::addMoney(int id, int amount) {
     else if (Enemy* e = botById(id)) e->money = std::clamp(e->money + amount, 0, kMaxMoney);
 }
 
+void Game::loadMap(int id) {
+    id = std::clamp(id, 0, Level::kMapCount - 1);
+    level_ = Level(id);
+    nav_.rebuild();
+    Log::Write("INFO", "Map: %s", Level::mapName(id));
+}
+
 void Game::startMatch() {
     leaveMp();
+    loadMap(settings_.map);
     mode_ = (Mode)settings_.mode;
     playerTeam_ = settings_.side == 0 ? kAttack : kDefend;
     roundsToWin_ = settings_.roundsToWin;
@@ -652,6 +661,7 @@ NetState Game::buildLocalNetState() const {
 
 void Game::startMpHost() {
     leaveMp();
+    loadMap(0);   // 1v1 по сети пока только на первой карте (клиент и хост должны играть на одной)
     std::string err;
     if (!net_.host((uint16_t)settings_.mpPort, err)) { mpError_ = err; return; }
     mpError_.clear(); mpMode_ = true; mpIsHost_ = true; hasSession_ = true;
@@ -670,6 +680,7 @@ void Game::startMpHost() {
 
 void Game::startMpJoin() {
     leaveMp();
+    loadMap(0);   // сетевой матч — только на первой карте (должна совпадать с картой хоста)
     std::string err;
     if (!net_.join(settings_.mpAddr, err)) { mpError_ = err; return; }
     mpError_.clear(); mpMode_ = true; mpIsHost_ = false; hasSession_ = true;

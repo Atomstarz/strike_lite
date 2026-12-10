@@ -7,6 +7,7 @@
 class Nav {
 public:
     explicit Nav(const Level& lv);
+    void rebuild();   // пересобрать сетку проходимости после смены карты (Level заменён «на месте»)
     // Путь от from к to (без стартовой точки). Пусто — пути нет.
     std::vector<glm::vec3> findPath(const glm::vec3& from, const glm::vec3& to) const;
     bool blocked(int cx, int cz) const { return blocked_[cz * n_ + cx] != 0; }

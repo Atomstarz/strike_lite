@@ -2,8 +2,12 @@
 #include <algorithm>
 #include <cmath>
 
-Nav::Nav(const Level& lv) : lv_(lv), n_((int)(2 * Level::kHalfSize)) {
+Nav::Nav(const Level& lv) : lv_(lv), n_((int)(2 * Level::kHalfSize)) { rebuild(); }
+
+void Nav::rebuild() {
+    const Level& lv = lv_;
     blocked_.assign((size_t)n_ * n_, 0);
+    lowBoxes_.clear();
     for (const auto& b : lv.boxes()) if (b.box.min.y <= 0.5f && b.box.max.y >= 0.5f) lowBoxes_.push_back(b.box);
     cost_.assign((size_t)n_ * n_, 0.f); parent_.assign((size_t)n_ * n_, -1);
     seen_.assign((size_t)n_ * n_, 0); closed_.assign((size_t)n_ * n_, 0); heap_.reserve(512);

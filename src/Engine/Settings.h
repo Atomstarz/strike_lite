@@ -36,6 +36,7 @@ struct Settings {
     bool showHints = true;
     // Матч
     int mode = 0;                // 0 разминирование, 1 пуш, 2 защита базы
+    int map = 0;                 // 0 Old Town, 1 Bastion
     int side = 0;                // 0 атака, 1 защита
     int enemyBots = 5;           // 2..5
     int allyBots = 4;            // 0..4

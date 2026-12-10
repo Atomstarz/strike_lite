@@ -79,6 +79,7 @@ private:
 
     // --- 1v1 Мультиплеер ---
     void startMpHost();
+    void loadMap(int id);   // заменить уровень и пересобрать навигацию
     void startMpJoin();
     void leaveMp();
     void startMpMatch();

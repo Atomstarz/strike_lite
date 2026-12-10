@@ -18,7 +18,11 @@ void Level::addStairs(float x0, float x1, float zStart, float dirZ, int steps, M
     }
 }
 
-Level::Level() {
+Level::Level(int mapId) {
+    if (mapId == 1) buildBastion(); else buildCity();
+}
+
+void Level::buildCity() {
     // Палитра: приглушённые «городские» цвета; материал определяет вид и простреливание
     const glm::vec3 CON(98, 106, 120), CONd(78, 86, 100), PLA(180, 168, 144), PLA2(154, 122, 104),
         WOOD(162, 118, 70), WOODd(124, 90, 56), MET(88, 102, 116),

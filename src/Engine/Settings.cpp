@@ -45,7 +45,7 @@ Settings Settings::load(const std::string& path) {
     getI("cross_color", s.crossColor); getI("cross_alpha", s.crossAlpha);
     getB("cross_dynamic", s.crossDynamic); getB("cross_dot", s.crossDot); getB("cross_outline", s.crossOutline); getB("cross_t", s.crossT);
     getI("difficulty", s.difficulty); getB("show_hints", s.showHints);
-    getI("mode", s.mode); getI("side", s.side); getI("enemy_bots", s.enemyBots); getI("ally_bots", s.allyBots); getI("rounds_to_win", s.roundsToWin);
+    getI("mode", s.mode); getI("map", s.map); getI("side", s.side); getI("enemy_bots", s.enemyBots); getI("ally_bots", s.allyBots); getI("rounds_to_win", s.roundsToWin);
     { auto it = kv.find("mp_addr"); if (it != kv.end() && !it->second.empty()) s.mpAddr = it->second; }
     getI("mp_port", s.mpPort);
 
@@ -70,7 +70,7 @@ Settings Settings::load(const std::string& path) {
     s.crossGap = std::clamp(s.crossGap, -4, 12); s.crossColor = std::clamp(s.crossColor, 0, 5);
     s.crossAlpha = std::clamp(s.crossAlpha, 50, 255);
     s.difficulty = std::clamp(s.difficulty, 0, 2); s.enemyColor = std::clamp(s.enemyColor, 0, 3);
-    s.mode = std::clamp(s.mode, 0, 2); s.side = std::clamp(s.side, 0, 1);
+    s.mode = std::clamp(s.mode, 0, 2); s.map = std::clamp(s.map, 0, 15); s.side = std::clamp(s.side, 0, 1);
     s.enemyBots = std::clamp(s.enemyBots, 2, 5); s.allyBots = std::clamp(s.allyBots, 0, 4); s.roundsToWin = std::clamp(s.roundsToWin, 3, 10);
     s.mpPort = std::clamp(s.mpPort, 1024, 65535);
     return s;
@@ -89,7 +89,7 @@ void Settings::save(const std::string& path) const {
       << "\ncross_color=" << crossColor << "\ncross_alpha=" << crossAlpha
       << "\ncross_dynamic=" << crossDynamic << "\ncross_dot=" << crossDot << "\ncross_outline=" << crossOutline << "\ncross_t=" << crossT
       << "\ndifficulty=" << difficulty << "\nshow_hints=" << showHints
-      << "\nmode=" << mode << "\nside=" << side << "\nenemy_bots=" << enemyBots << "\nally_bots=" << allyBots
+      << "\nmode=" << mode << "\nmap=" << map << "\nside=" << side << "\nenemy_bots=" << enemyBots << "\nally_bots=" << allyBots
       << "\nrounds_to_win=" << roundsToWin << "\nmp_addr=" << mpAddr << "\nmp_port=" << mpPort << "\n";
     f << "keys_v=3\n";
     for (int i = 0; i < kActionCount; ++i) f << keyId[i] << "=" << keys[i] << "\n";

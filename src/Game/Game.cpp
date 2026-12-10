@@ -152,6 +152,8 @@ void Game::updateSetup() {
     std::vector<Row> rows;
     bool back = false;
     rows.push_back({fmt("Mode: %s", kModeName[settings_.mode]), istep(settings_.mode, 0, 2, 1, true)});
+    settings_.map = std::clamp(settings_.map, 0, Level::kMapCount - 1);
+    rows.push_back({fmt("Map: %s", Level::mapName(settings_.map)), istep(settings_.map, 0, Level::kMapCount - 1, 1, true)});
     rows.push_back({std::string("Your side: ") + (settings_.side == 0 ? "Attackers" : "Defenders"), istep(settings_.side, 0, 1, 1, true)});
     rows.push_back({fmt("Enemy bots: %d", settings_.enemyBots), istep(settings_.enemyBots, 2, 5, 1, true)});
     rows.push_back({fmt("Allied bots: %d  (team of %d)", settings_.allyBots, settings_.allyBots + 1), istep(settings_.allyBots, 0, 4, 1, true)});
@@ -164,8 +166,8 @@ void Game::updateSetup() {
 
     if (IsKeyPressed(KEY_ESCAPE)) back = true;
     int sel = std::clamp(setupMenu_.selected, 0, (int)rows.size() - 1);
-    if (IsKeyPressed(KEY_RIGHT) && sel < 6) rows[sel].act(+1, false);
-    if (IsKeyPressed(KEY_LEFT) && sel < 6) rows[sel].act(-1, false);
+    if (IsKeyPressed(KEY_RIGHT) && sel < 7) rows[sel].act(+1, false);
+    if (IsKeyPressed(KEY_LEFT) && sel < 7) rows[sel].act(-1, false);
     int r = setupMenu_.update();
     if (r >= 0 && r < (int)rows.size()) rows[r].act(+1, true);
     if (back && state_ == GameState::Setup) { settings_.save(SettingsPath()); enterState(GameState::MainMenu); }

@@ -39,7 +39,9 @@ public:
     static constexpr float kHalfSize = 32.f;
     static constexpr float kStepHeight = 0.45f;   // авто-подъём на ступени до 18 u (как в CS)
 
-    Level();
+    static constexpr int kMapCount = 2;
+    static const char* mapName(int id) { return id == 1 ? "Bastion" : "Old Town"; }
+    explicit Level(int mapId = 0);   // 0 — Old Town (первая карта), 1 — Bastion
     const std::vector<LevelBox>& boxes() const { return boxes_; }
     AABB coreBox() const { return boxes_[coreIdx_].box; }
     glm::vec3 coreCenter() const { return coreBox().center(); }
@@ -61,6 +63,8 @@ public:
     glm::vec3 atkCore[3];      // подходы атаки к ядру
 
 private:
+    void buildCity();      // Level.cpp: карта 0
+    void buildBastion();   // Level_Bastion.cpp: карта 1
     void addBox(float cx, float cz, float sx, float sz, float h, Mat m, glm::vec3 color);
     void addBoxY(float x0, float y0, float z0, float x1, float y1, float z1, Mat m, glm::vec3 color);
     void addStairs(float x0, float x1, float zStart, float dirZ, int steps, Mat m, glm::vec3 color);
