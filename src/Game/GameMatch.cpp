@@ -8,9 +8,6 @@
 #include "Math/Rng.h"
 
 namespace {
-constexpr float kFreezeTime = 10.f, kRoundEndTime = 5.f;
-constexpr float kPlantTime = 3.f, kBombTime = 40.f, kDefuseTime = 5.f, kDefuseKitTime = 3.f;
-constexpr float kCaptureTime = 14.f, kCoreMax = 600.f;
 constexpr int kMaxMoney = 16000;
 constexpr float kPanSign = 1.f;
 const char* kNames[] = {"You", "Ivan", "Max", "Alex", "Dima", "Oleg", "Sasha", "Nikita", "Pavel", "Egor", "Artem"};
@@ -53,23 +50,46 @@ void Game::loadMap(int id) {
     id = std::clamp(id, 0, Level::kMapCount - 1);
     level_ = Level(id);
     nav_.rebuild();
+    mapId_ = id;
     Log::Write("INFO", "Map: %s", Level::mapName(id));
 }
+
+void Game::applyRules(bool mp) {
+    const Settings& c = settings_;
+    rules_.freezeTime = c.ruleFreeze > 0 ? (float)c.ruleFreeze : (mp ? 6.f : 10.f);
+    rules_.roundEndTime = 5.f;
+    rules_.roundTime = (float)c.ruleRoundTime;                       // 0 = по режиму
+    rules_.startMoney = c.ruleStartMoney > 0 ? c.ruleStartMoney : (mp ? 3500 : 800);
+    rules_.rewardMul = c.ruleRewardPct / 100.f;
+    rules_.plantTime = (float)c.rulePlantTime;
+    rules_.bombTime = (float)c.ruleBombTime;
+    rules_.defuseTime = (float)c.ruleDefuseTime;
+    rules_.defuseKitTime = std::max(1.f, std::round(c.ruleDefuseTime * 0.6f));
+    rules_.captureTime = (float)c.ruleCaptureTime;
+    rules_.coreMax = (float)c.ruleCoreHp;
+    Log::Write("INFO", "Rules: round=%s freeze=%.0f money=%d reward=%d%% bomb=%.0f plant=%.0f defuse=%.0f capture=%.0f core=%.0f",
+               c.ruleRoundTime > 0 ? std::to_string(c.ruleRoundTime).c_str() : "auto", rules_.freezeTime, rules_.startMoney,
+               c.ruleRewardPct, rules_.bombTime, rules_.plantTime, rules_.defuseTime, rules_.captureTime, rules_.coreMax);
+}
+
+int Game::reward(int base) const { return (int)std::lround(base * rules_.rewardMul); }
 
 void Game::startMatch() {
     leaveMp();
     loadMap(settings_.map);
+    applyRules(false);
     mode_ = (Mode)settings_.mode;
     playerTeam_ = settings_.side == 0 ? kAttack : kDefend;
     roundsToWin_ = settings_.roundsToWin;
     scoreAtk_ = scoreDef_ = roundNo_ = lossAtk_ = lossDef_ = kills_ = 0;
-    matchWinner_ = -1; money_ = 800; playerDiedLastRound_ = true;
+    matchWinner_ = -1; money_ = rules_.startMoney; playerDiedLastRound_ = true;
     player_.resetLoadout();
     static const float kDiff[3] = {0.7f, 1.0f, 1.35f};
     enemies_.clear();
     int id = 1;
     for (int i = 0; i < settings_.allyBots; ++i) enemies_.emplace_back(glm::vec3(0.f), kDiff[settings_.difficulty], playerTeam_, id++);
     for (int i = 0; i < settings_.enemyBots; ++i) enemies_.emplace_back(glm::vec3(0.f), kDiff[settings_.difficulty], 1 - playerTeam_, id++);
+    for (auto& e : enemies_) e.money = rules_.startMoney;
     hasSession_ = true;
     startRound();
 }
@@ -79,7 +99,7 @@ void Game::startRound() {
     tracers_.clear(); particles_.clear(); feed_.clear(); deathInfo_.clear(); hud_.reset();
     buyOpen_ = false; shotNoise_ = false; roundWinner_ = -1; roundReason_.clear();
     bomb_ = BombState::Carried; bombCarrier_ = -1; defuser_ = -1; plantProg_ = defuseProg_ = 0.f;
-    bombWasPlanted_ = false; capture_ = 0.f; coreHp_ = kCoreMax; beepT_ = 0.f;
+    bombWasPlanted_ = false; capture_ = 0.f; coreHp_ = rules_.coreMax; beepT_ = 0.f;
 
     if (playerDiedLastRound_) { player_.resetLoadout(); }
     playerDiedLastRound_ = false;
@@ -107,9 +127,9 @@ void Game::startRound() {
         if (!c.empty()) bombCarrier_ = c[rng::rangeInt(0, (int)c.size() - 1)];
         bombSite_ = rng::rangeInt(0, 1);
     }
-    roundTime_ = mode_ == Mode::Defusal ? 115.f : (mode_ == Mode::Push ? 120.f : 150.f);
+    roundTime_ = rules_.roundTime > 0.f ? rules_.roundTime : (mode_ == Mode::Defusal ? 115.f : (mode_ == Mode::Push ? 120.f : 150.f));
     assignGoals();
-    phase_ = Phase::Freeze; phaseT_ = kFreezeTime;
+    phase_ = Phase::Freeze; phaseT_ = rules_.freezeTime;
     enterState(GameState::Playing);
 }
 
@@ -268,8 +288,8 @@ void Game::updateObjectives(float dt) {
                     c->hold = planting;
                 }
                 if (planting) plantProg_ += dt; else plantProg_ = 0.f;
-                if (plantProg_ >= kPlantTime) {
-                    bomb_ = BombState::Planted; bombPos_ = glm::vec3(cpos.x, 0.f, cpos.z); bombTimer_ = kBombTime;
+                if (plantProg_ >= rules_.plantTime) {
+                    bomb_ = BombState::Planted; bombPos_ = glm::vec3(cpos.x, 0.f, cpos.z); bombTimer_ = rules_.bombTime;
                     bombSite_ = inA ? 0 : 1; bombWasPlanted_ = true;
                     addMoney(bombCarrier_, 300); bombCarrier_ = -1; plantProg_ = 0.f; beepT_ = 0.f;
                     audio_.play(Snd::Beep);
@@ -294,7 +314,7 @@ void Game::updateObjectives(float dt) {
             if (cand != defuser_) { defuser_ = cand; defuseProg_ = 0.f; }
             if (cand >= 0) {
                 defuseProg_ += dt;
-                if (defuseProg_ >= (candKit ? kDefuseKitTime : kDefuseTime)) {
+                if (defuseProg_ >= (candKit ? rules_.defuseKitTime : rules_.defuseTime)) {
                     bomb_ = BombState::Defused; addMoney(cand, 300);
                     endRound(kDefend, "Bomb defused");
                     return;
@@ -317,7 +337,7 @@ void Game::updateObjectives(float dt) {
         if (playerTeam_ == kDefend ? (player_.alive() && flatDist(player_.pos, z.pos) < z.radius) : false) ++d;
         for (const auto& e : enemies_)
             if (e.alive() && flatDist(e.pos, z.pos) < z.radius) (e.team == kAttack ? a : d)++;
-        if (a > 0 && d == 0) capture_ += 100.f / kCaptureTime * dt;
+        if (a > 0 && d == 0) capture_ += 100.f / rules_.captureTime * dt;
         else if (a == 0) capture_ = std::max(0.f, capture_ - 4.f * dt);
         if (capture_ >= 100.f) endRound(kAttack, "Zone captured");
         else if (defA == 0) endRound(kAttack, "Defenders eliminated");
@@ -349,16 +369,16 @@ void Game::updateObjectives(float dt) {
 
 void Game::endRound(int winner, const char* reason) {
     if (phase_ != Phase::Live) return;
-    phase_ = Phase::RoundEnd; phaseT_ = kRoundEndTime;
+    phase_ = Phase::RoundEnd; phaseT_ = rules_.roundEndTime;
     roundWinner_ = winner; roundReason_ = reason;
     if (winner == kAttack) ++scoreAtk_; else ++scoreDef_;
     for (int team = 0; team < 2; ++team) {
         int& streak = team == kAttack ? lossAtk_ : lossDef_;
         int reward;
-        if (team == winner) { reward = 3250; streak = std::max(0, streak - 1); }
+        if (team == winner) { reward = this->reward(3250); streak = std::max(0, streak - 1); }
         else {
-            reward = std::min(1400 + 500 * streak, 3400);
-            if (mode_ == Mode::Defusal && team == kAttack && bombWasPlanted_) reward += 800;
+            reward = this->reward(std::min(1400 + 500 * streak, 3400));
+            if (mode_ == Mode::Defusal && team == kAttack && bombWasPlanted_) reward += this->reward(800);
             ++streak;
         }
         if (team == playerTeam_) addMoney(0, reward);
@@ -540,7 +560,7 @@ SceneInfo Game::buildScene() const {
     SceneInfo si;
     si.scopeAmt = zoomT_; si.playerTeam = playerTeam_; si.enemyColor = settings_.enemyColor; si.mode = mpMode_ ? 3 : (int)mode_;
     si.bombPlanted = !mpMode_ && bomb_ == BombState::Planted; si.bombDropped = !mpMode_ && bomb_ == BombState::Dropped; si.bombPos = bombPos_;
-    si.coreFrac = coreHp_ / kCoreMax;
+    si.coreFrac = coreHp_ / rules_.coreMax;
     return si;
 }
 
@@ -605,12 +625,12 @@ HudData Game::buildHud() const {
         d.banner = won ? "ROUND WON" : "ROUND LOST";
         d.subBanner = roundReason_ + (matchWinner_ >= 0 ? "   -   MATCH OVER" : "");
     }
-    if (bomb_ == BombState::Carried && bombCarrier_ == 0 && plantProg_ > 0.f) { d.bar = plantProg_ / kPlantTime; d.barLabel = "PLANTING..."; }
-    if (defuser_ == 0 && defuseProg_ > 0.f) { d.bar = defuseProg_ / (player_.kit ? kDefuseKitTime : kDefuseTime); d.barLabel = "DEFUSING..."; }
+    if (bomb_ == BombState::Carried && bombCarrier_ == 0 && plantProg_ > 0.f) { d.bar = plantProg_ / rules_.plantTime; d.barLabel = "PLANTING..."; }
+    if (defuser_ == 0 && defuseProg_ > 0.f) { d.bar = defuseProg_ / (player_.kit ? rules_.defuseKitTime : rules_.defuseTime); d.barLabel = "DEFUSING..."; }
     if (mode_ == Mode::Push) {
         d.objFrac = capture_ / 100.f; d.objLabel = fmt("ZONE CAPTURE %d%%", (int)capture_); d.objGood = playerTeam_ == kAttack;
     } else if (mode_ == Mode::Defense) {
-        d.objFrac = std::max(0.f, coreHp_) / kCoreMax; d.objLabel = fmt("CORE %d%%", (int)(100.f * std::max(0.f, coreHp_) / kCoreMax)); d.objGood = playerTeam_ == kDefend;
+        d.objFrac = std::max(0.f, coreHp_) / rules_.coreMax; d.objLabel = fmt("CORE %d%%", (int)(100.f * std::max(0.f, coreHp_) / rules_.coreMax)); d.objGood = playerTeam_ == kDefend;
     }
 
     if (settings_.showHints && phase_ == Phase::Live && player_.alive()) {
@@ -631,7 +651,7 @@ HudData Game::buildHud() const {
         if (e.team == playerTeam_ && e.alive()) mark(e.pos + glm::vec3(0.f, 2.2f, 0.f), nameOf(e.id), 0, -1.f);
     if (mode_ == Mode::Defusal) { mark(level_.siteA.pos + glm::vec3(0.f, 2.5f, 0.f), "A", 1, -1.f); mark(level_.siteB.pos + glm::vec3(0.f, 2.5f, 0.f), "B", 1, -1.f); }
     else if (mode_ == Mode::Push) mark(level_.pushZone.pos + glm::vec3(0.f, 2.5f, 0.f), "P", 1, capture_ / 100.f);
-    else mark(level_.coreCenter() + glm::vec3(0.f, 2.2f, 0.f), "C", 3, std::max(0.f, coreHp_) / kCoreMax);
+    else mark(level_.coreCenter() + glm::vec3(0.f, 2.2f, 0.f), "C", 3, std::max(0.f, coreHp_) / rules_.coreMax);
     if (bomb_ == BombState::Planted || bomb_ == BombState::Dropped) mark(bombPos_ + glm::vec3(0.f, 1.2f, 0.f), "!", 2, -1.f);
     return d;
 }
@@ -654,6 +674,9 @@ NetState Game::buildLocalNetState() const {
     s.roundWinner = roundWinner_ < 0 ? 255 : (uint8_t)roundWinner_;
     s.matchWinner = matchWinner_ < 0 ? 255 : (uint8_t)matchWinner_;
     s.roundsToWin = (uint8_t)std::clamp(roundsToWin_, 1, 20);
+    s.mapId = (uint8_t)std::clamp(mapId_, 0, 255);
+    s.rewardPct = (uint8_t)std::clamp((int)std::lround(rules_.rewardMul * 100.f), 10, 250);
+    s.startMoney100 = (uint8_t)std::clamp(rules_.startMoney / 100, 0, 160);
     s.connected = net_.connected() ? 1 : 0;
     s.roundGen = mpIsHost_ ? mpRoundGen_ : mpLastRoundGen_;
     return s;
@@ -661,38 +684,40 @@ NetState Game::buildLocalNetState() const {
 
 void Game::startMpHost() {
     leaveMp();
-    loadMap(0);   // 1v1 по сети пока только на первой карте (клиент и хост должны играть на одной)
+    loadMap(settings_.map);   // карту выбирает хост; клиент получит её номер в пакете состояния
+    applyRules(true);
     std::string err;
     if (!net_.host((uint16_t)settings_.mpPort, err)) { mpError_ = err; return; }
     mpError_.clear(); mpMode_ = true; mpIsHost_ = true; hasSession_ = true;
     playerTeam_ = kAttack; roundsToWin_ = settings_.roundsToWin;
-    scoreAtk_ = scoreDef_ = roundNo_ = kills_ = 0; matchWinner_ = -1; money_ = 3500;
+    scoreAtk_ = scoreDef_ = roundNo_ = kills_ = 0; matchWinner_ = -1; money_ = rules_.startMoney;
     enemies_.clear();
     enemies_.emplace_back(level_.defSpawn[2], 1.f, kDefend, 1);
     enemies_[0].respawn(level_.defSpawn[2], kPi);
     player_.resetLoadout();
     player_.reset(level_.atkSpawn[2]);
     player_.yaw = 0.f; player_.frozen = false;
-    phase_ = Phase::Freeze; phaseT_ = 6.f; roundTime_ = 120.f;
+    phase_ = Phase::Freeze; phaseT_ = rules_.freezeTime; roundTime_ = rules_.roundTime > 0.f ? rules_.roundTime : 120.f;
     mpRoundGen_ = mpLastRoundGen_ = 0; mpHasRemotePos_ = false; mpPrevRemoteAlive_ = true;
     enterState(GameState::Playing);
 }
 
 void Game::startMpJoin() {
     leaveMp();
-    loadMap(0);   // сетевой матч — только на первой карте (должна совпадать с картой хоста)
+    loadMap(0);   // до первого пакета хоста; затем клиент переключится на карту хоста
+    applyRules(true);
     std::string err;
     if (!net_.join(settings_.mpAddr, err)) { mpError_ = err; return; }
     mpError_.clear(); mpMode_ = true; mpIsHost_ = false; hasSession_ = true;
     playerTeam_ = kDefend; roundsToWin_ = settings_.roundsToWin;
-    scoreAtk_ = scoreDef_ = roundNo_ = kills_ = 0; matchWinner_ = -1; money_ = 3500;
+    scoreAtk_ = scoreDef_ = roundNo_ = kills_ = 0; matchWinner_ = -1; money_ = rules_.startMoney;
     enemies_.clear();
     enemies_.emplace_back(level_.atkSpawn[2], 1.f, kAttack, 1);
     enemies_[0].respawn(level_.atkSpawn[2], 0.f);
     player_.resetLoadout();
     player_.reset(level_.defSpawn[2]);
     player_.yaw = kPi; player_.frozen = false;
-    phase_ = Phase::Freeze; phaseT_ = 6.f; roundTime_ = 120.f;
+    phase_ = Phase::Freeze; phaseT_ = rules_.freezeTime; roundTime_ = rules_.roundTime > 0.f ? rules_.roundTime : 120.f;
     mpRoundGen_ = mpLastRoundGen_ = 0; mpHasRemotePos_ = false; mpPrevRemoteAlive_ = true;
     enterState(GameState::Playing);
 }
@@ -706,7 +731,7 @@ void Game::leaveMp() {
 void Game::startMpMatch() {
     scoreAtk_ = scoreDef_ = roundNo_ = lossAtk_ = lossDef_ = kills_ = 0;
     roundsToWin_ = settings_.roundsToWin;
-    matchWinner_ = -1; money_ = 3500; playerDiedLastRound_ = true;
+    matchWinner_ = -1; money_ = rules_.startMoney; playerDiedLastRound_ = true;
     player_.resetLoadout();
     startMpRound();
 }
@@ -726,7 +751,7 @@ void Game::startMpRound() {
     }
     mpRemoteTargetPos_ = level_.defSpawn[2]; mpRemoteTargetYaw_ = kPi;
     mpHasRemotePos_ = true; mpPrevRemoteAlive_ = true;
-    roundTime_ = 120.f; phase_ = Phase::Freeze; phaseT_ = 6.f;
+    roundTime_ = rules_.roundTime > 0.f ? rules_.roundTime : 120.f; phase_ = Phase::Freeze; phaseT_ = rules_.freezeTime;
     enterState(GameState::Playing);
     net_.sendStateNow(buildLocalNetState());
 }
@@ -755,7 +780,7 @@ void Game::endMpRound(int winner, const char* reason) {
     phase_ = Phase::RoundEnd; phaseT_ = 4.f;
     roundWinner_ = winner; roundReason_ = reason;
     if (winner == kAttack) ++scoreAtk_; else ++scoreDef_;
-    addMoney(0, winner == playerTeam_ ? 3250 : 2200);
+    addMoney(0, reward(winner == playerTeam_ ? 3250 : 2200));
     if (scoreAtk_ >= roundsToWin_) matchWinner_ = kAttack;
     else if (scoreDef_ >= roundsToWin_) matchWinner_ = kDefend;
     player_.frozen = false;
@@ -832,6 +857,9 @@ void Game::updateMpNetwork(float dt) {
         }
 
         if (!mpIsHost_) {
+            if (rs.mapId != mapId_ && rs.mapId < Level::kMapCount) loadMap(rs.mapId);   // карта хоста
+            rules_.rewardMul = std::clamp((int)rs.rewardPct, 10, 250) / 100.f;
+            rules_.startMoney = std::clamp((int)rs.startMoney100, 8, 160) * 100;
             roundsToWin_ = std::clamp((int)rs.roundsToWin, 1, 20);
             scoreAtk_ = rs.scoreAtk;
             scoreDef_ = rs.scoreDef;
@@ -844,7 +872,7 @@ void Game::updateMpNetwork(float dt) {
                 mpLastRoundGen_ = rs.roundGen;
                 roundNo_ = rs.roundNo;
                 if (newMatch) {
-                    kills_ = 0; money_ = 3500; lossAtk_ = lossDef_ = 0;
+                    kills_ = 0; money_ = rules_.startMoney; lossAtk_ = lossDef_ = 0;
                     playerDiedLastRound_ = true; player_.resetLoadout();
                 }
                 startMpRoundClient();
@@ -857,7 +885,7 @@ void Game::updateMpNetwork(float dt) {
             } else if (phase_ != Phase::RoundEnd && hostPhase == Phase::RoundEnd) {
                 roundWinner_ = (rs.roundWinner == 255) ? -1 : (int)rs.roundWinner;
                 roundReason_ = (roundWinner_ == kAttack) ? "Attackers won" : "Defenders won";
-                addMoney(0, roundWinner_ == playerTeam_ ? 3250 : 2200);
+                addMoney(0, reward(roundWinner_ == playerTeam_ ? 3250 : 2200));
                 player_.frozen = false;
             }
             phase_ = hostPhase;

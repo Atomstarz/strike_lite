@@ -19,6 +19,10 @@ struct NetState {
     uint8_t roundsToWin = 6;
     uint8_t connected = 0;
     uint32_t roundGen = 0;
+    // Настройки хоста: клиент применяет их у себя (карта, множитель наград, стартовые деньги / 100)
+    uint8_t mapId = 0;
+    uint8_t rewardPct = 100;
+    uint8_t startMoney100 = 35;
 };
 
 struct NetEvent {

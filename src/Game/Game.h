@@ -19,11 +19,21 @@
 #include "Net/Net1v1.h"
 
 enum class OptPage { Main, Video, Audio, Controls, Keys, Crosshair, Gameplay };
-enum class GameState { MainMenu, Setup, MpMenu, Playing, Paused, Options, MatchOver };
+enum class GameState { MainMenu, Setup, MpMenu, Playing, Paused, Options, MatchOver, Rules };
 enum class Mode { Defusal = 0, Push = 1, Defense = 2 };
 enum class Phase { Freeze, Live, RoundEnd };
 enum class BombState { Carried, Dropped, Planted, Defused, Exploded };
 enum Team { kAttack = 0, kDefend = 1 };
+
+// Действующие правила матча: считаются из Settings (applyRules); у клиента 1v1 часть берётся из пакетов хоста.
+struct Rules {
+    float freezeTime = 10.f, roundEndTime = 5.f;
+    float roundTime = 0.f;                       // 0 = по режиму
+    float plantTime = 3.f, bombTime = 40.f, defuseTime = 5.f, defuseKitTime = 3.f;
+    float captureTime = 14.f, coreMax = 600.f;
+    int startMoney = 800;
+    float rewardMul = 1.f;
+};
 
 struct KillMsg { std::string text; float life; int kind; };
 
@@ -41,6 +51,7 @@ private:
     void updateOptions();
     void updateSetup();
     void updateMpMenu();
+    void updateRules();
     void updateBuy();
     mv::InputState makeMoveInput() const;
     void draw();
@@ -80,6 +91,8 @@ private:
     // --- 1v1 Мультиплеер ---
     void startMpHost();
     void loadMap(int id);   // заменить уровень и пересобрать навигацию
+    void applyRules(bool mp);   // Settings -> rules_ (mp: значения «авто» для 1v1)
+    int reward(int base) const;  // награда с учётом множителя
     void startMpJoin();
     void leaveMp();
     void startMpMatch();
@@ -107,10 +120,13 @@ private:
     std::vector<Tracer> tracers_;
     std::vector<Particle> particles_;
     std::vector<KillMsg> feed_;
-    Menu mainMenu_, setupMenu_, mpMenu_, pauseMenu_, optionsMenu_, overMenu_, buyMenu_;
+    Menu mainMenu_, setupMenu_, mpMenu_, rulesMenu_, pauseMenu_, optionsMenu_, overMenu_, buyMenu_;
     OptionsUI optionsUI_;
 
-    GameState state_ = GameState::MainMenu, optionsReturn_ = GameState::MainMenu;
+    GameState state_ = GameState::MainMenu, optionsReturn_ = GameState::MainMenu, rulesReturn_ = GameState::Setup;
+    Rules rules_;
+    int mapId_ = 0;
+    std::string rulesDesc_;
     OptPage optPage_ = OptPage::Main, lastOptPage_ = OptPage::Main;
     int rebindIdx_ = -1;
     std::string optionsTitle_ = "OPTIONS";

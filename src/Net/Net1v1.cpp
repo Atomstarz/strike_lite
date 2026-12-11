@@ -23,7 +23,7 @@
 
 namespace {
 constexpr uint8_t kMagic[4] = {'S', 'L', 'M', 'P'};
-constexpr uint8_t kProtoVer = 1;
+constexpr uint8_t kProtoVer = 2;   // 2: в состояние добавлены mapId, rewardPct, startMoney100
 enum PktType : uint8_t { kHello = 1, kState = 3, kEvent = 4, kAck = 5, kBye = 6 };
 
 #ifdef _WIN32
@@ -107,10 +107,11 @@ void writeState(BufW& w, const NetState& s, uint32_t tSend, uint32_t tEcho) {
     w.u8(s.scoreAtk); w.u8(s.scoreDef); w.u8(s.roundWinner); w.u8(s.matchWinner);
     w.u8(s.roundsToWin); w.u8(s.connected);
     w.u32(s.roundGen);
+    w.u8(s.mapId); w.u8(s.rewardPct); w.u8(s.startMoney100);
 }
 
 bool readState(BufR& r, NetState& s, uint32_t& tSend, uint32_t& tEcho) {
-    if (!r.ok(8 + 9 * 4 + 10 + 4)) return false;
+    if (!r.ok(8 + 9 * 4 + 10 + 4 + 3)) return false;
     tSend = r.u32(); tEcho = r.u32();
     s.x = r.f32(); s.y = r.f32(); s.z = r.f32(); s.yaw = r.f32(); s.pitch = r.f32();
     s.hp = r.f32(); s.armor = r.f32(); s.phaseT = r.f32(); s.roundTime = r.f32();
@@ -118,6 +119,7 @@ bool readState(BufR& r, NetState& s, uint32_t& tSend, uint32_t& tEcho) {
     s.scoreAtk = r.u8(); s.scoreDef = r.u8(); s.roundWinner = r.u8(); s.matchWinner = r.u8();
     s.roundsToWin = r.u8(); s.connected = r.u8();
     s.roundGen = r.u32();
+    s.mapId = r.u8(); s.rewardPct = r.u8(); s.startMoney100 = r.u8();
     return true;
 }
 

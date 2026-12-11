@@ -1,5 +1,6 @@
 #include "Game/Game.h"
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -25,6 +26,15 @@ Act istep(int& v, int lo, int hi, int st, bool cyc) {
         v = n;
     };
 }
+// Переключение по списку допустимых значений (ближайшее к текущему + шаг по кругу)
+Act lstep(int& v, std::vector<int> list) {
+    return [&v, list](int dir, bool) {
+        int idx = 0, best = 1 << 30;
+        for (int i = 0; i < (int)list.size(); ++i) { int d = std::abs(list[i] - v); if (d < best) { best = d; idx = i; } }
+        v = list[(idx + dir + (int)list.size()) % (int)list.size()];
+    };
+}
+const std::vector<int> kRoundsList = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15};
 const char* kModeName[] = {"Bomb Defusal", "Push", "Base Defense"};
 const char* kModeDesc[] = {
     "Attackers plant the bomb at A or B, defenders stop them or defuse it",
@@ -80,7 +90,7 @@ void Game::run() {
 void Game::enterState(GameState s) {
     state_ = s;
     input_.setCaptured(s == GameState::Playing && !buyOpen_);
-    mainMenu_.selected = setupMenu_.selected = mpMenu_.selected = pauseMenu_.selected = optionsMenu_.selected = overMenu_.selected = 0;
+    mainMenu_.selected = setupMenu_.selected = mpMenu_.selected = rulesMenu_.selected = pauseMenu_.selected = optionsMenu_.selected = overMenu_.selected = 0;
 }
 
 void Game::openOptions(GameState from) {
@@ -119,6 +129,7 @@ void Game::update(float dt) {
     }
     case GameState::Setup: updateSetup(); break;
     case GameState::MpMenu: updateMpMenu(); break;
+    case GameState::Rules: updateRules(); break;
     case GameState::Playing: updatePlaying(dt); break;
     case GameState::Paused: {
         if (input_.escPressed()) { enterState(GameState::Playing); break; }
@@ -157,8 +168,9 @@ void Game::updateSetup() {
     rows.push_back({std::string("Your side: ") + (settings_.side == 0 ? "Attackers" : "Defenders"), istep(settings_.side, 0, 1, 1, true)});
     rows.push_back({fmt("Enemy bots: %d", settings_.enemyBots), istep(settings_.enemyBots, 2, 5, 1, true)});
     rows.push_back({fmt("Allied bots: %d  (team of %d)", settings_.allyBots, settings_.allyBots + 1), istep(settings_.allyBots, 0, 4, 1, true)});
-    rows.push_back({fmt("First to %d rounds", settings_.roundsToWin), istep(settings_.roundsToWin, 3, 10, 1, true)});
+    rows.push_back({fmt("First to %d rounds", settings_.roundsToWin), lstep(settings_.roundsToWin, kRoundsList)});
     rows.push_back({fmt("Difficulty: %s", kDiffName[settings_.difficulty]), istep(settings_.difficulty, 0, 2, 1, true)});
+    rows.push_back({"Match rules  >", [this](int, bool wrap) { if (wrap) { settings_.save(SettingsPath()); rulesReturn_ = GameState::Setup; enterState(GameState::Rules); } }});
     rows.push_back({"START MATCH", [this](int, bool wrap) { if (wrap) { settings_.save(SettingsPath()); startMatch(); } }});
     rows.push_back({"Back", [&back](int, bool wrap) { if (wrap) back = true; }});
     setupMenu_.items.clear();
@@ -171,6 +183,49 @@ void Game::updateSetup() {
     int r = setupMenu_.update();
     if (r >= 0 && r < (int)rows.size()) rows[r].act(+1, true);
     if (back && state_ == GameState::Setup) { settings_.save(SettingsPath()); enterState(GameState::MainMenu); }
+}
+
+// ---------------- Правила матча ----------------
+void Game::updateRules() {
+    Settings& c = settings_;
+    std::vector<Row> rows;
+    std::vector<std::string> desc;
+    auto add = [&](std::string text, Act act, const char* d) { rows.push_back({std::move(text), std::move(act)}); desc.push_back(d); };
+    auto sec = [](int v) { return v == 0 ? std::string("Auto") : std::to_string(v) + " s"; };
+
+    add("Round time: " + sec(c.ruleRoundTime), lstep(c.ruleRoundTime, {0, 45, 60, 75, 90, 105, 115, 120, 150, 180, 240, 300}),
+        "Auto = by mode (Defusal 115 s, Push 120 s, Defense 150 s, 1v1 120 s)");
+    add("Freeze time: " + sec(c.ruleFreeze), lstep(c.ruleFreeze, {0, 3, 5, 8, 10, 15, 20, 30}),
+        "Buy phase before each round. Auto = 10 s vs bots, 6 s in 1v1");
+    add(c.ruleStartMoney == 0 ? std::string("Start money: Auto") : fmt("Start money: $%d", c.ruleStartMoney),
+        lstep(c.ruleStartMoney, {0, 800, 1600, 2400, 3500, 5000, 8000, 16000}), "Auto = $800 vs bots, $3500 in 1v1");
+    add(fmt("Round rewards: %d%%", c.ruleRewardPct), lstep(c.ruleRewardPct, {25, 50, 75, 100, 125, 150, 200, 250}),
+        "Money for winning or losing a round (100% = default)");
+    add(fmt("Bomb timer: %d s", c.ruleBombTime), lstep(c.ruleBombTime, {25, 30, 35, 40, 45, 50, 60}), "Defusal vs bots: time from plant to explosion");
+    add(fmt("Plant time: %d s", c.rulePlantTime), lstep(c.rulePlantTime, {1, 2, 3, 4, 5, 6, 8}), "Defusal vs bots: how long planting takes");
+    add(fmt("Defuse time: %d s", c.ruleDefuseTime), lstep(c.ruleDefuseTime, {2, 3, 4, 5, 6, 8, 10, 12}), "Defusal vs bots: with a kit it takes 60% of this");
+    add(fmt("Zone capture: %d s", c.ruleCaptureTime), lstep(c.ruleCaptureTime, {6, 8, 10, 14, 18, 24, 30, 40}), "Push vs bots: uncontested capture time");
+    add(fmt("Core HP: %d", c.ruleCoreHp), lstep(c.ruleCoreHp, {200, 300, 400, 600, 800, 1000, 1500, 2000}), "Base Defense vs bots: core durability");
+    const int kAdjustable = (int)rows.size();
+    add("Reset to defaults", [&c](int, bool w) {
+        if (!w) return;
+        c.ruleRoundTime = c.ruleFreeze = c.ruleStartMoney = 0; c.ruleRewardPct = 100;
+        c.ruleBombTime = 40; c.rulePlantTime = 3; c.ruleDefuseTime = 5; c.ruleCaptureTime = 14; c.ruleCoreHp = 600;
+    }, "Restore every rule above to its original value");
+    bool back = false;
+    add("Back", [&back](int, bool w) { if (w) back = true; }, "Round time, freeze, money, rewards and rounds also apply to your 1v1 host");
+
+    rulesMenu_.items.clear();
+    for (auto& r : rows) rulesMenu_.items.push_back(r.text);
+    int sel = std::clamp(rulesMenu_.selected, 0, (int)rows.size() - 1);
+    rulesDesc_ = desc[sel];
+
+    if (IsKeyPressed(KEY_ESCAPE)) back = true;
+    if (IsKeyPressed(KEY_RIGHT) && sel < kAdjustable) rows[sel].act(+1, false);
+    if (IsKeyPressed(KEY_LEFT) && sel < kAdjustable) rows[sel].act(-1, false);
+    int r = rulesMenu_.update();
+    if (r >= 0 && r < (int)rows.size()) rows[r].act(+1, true);
+    if (back && state_ == GameState::Rules) { settings_.save(SettingsPath()); enterState(rulesReturn_); }
 }
 
 // ---------------- Меню 1v1 мультиплеера (UDP / playit.gg) ----------------
@@ -188,7 +243,10 @@ void Game::updateMpMenu() {
         if (w) { mpEditing_ = true; mpError_.clear(); while (GetCharPressed() > 0) {} }
     }});
     rows.push_back({"JOIN 1v1  (Connect)", [this](int, bool w) { if (w) { settings_.save(SettingsPath()); startMpJoin(); } }});
-    rows.push_back({fmt("First to %d rounds", settings_.roundsToWin), istep(settings_.roundsToWin, 3, 10, 1, true)});
+    rows.push_back({fmt("First to %d rounds", settings_.roundsToWin), lstep(settings_.roundsToWin, kRoundsList)});
+    settings_.map = std::clamp(settings_.map, 0, Level::kMapCount - 1);
+    rows.push_back({fmt("Map (host picks): %s", Level::mapName(settings_.map)), istep(settings_.map, 0, Level::kMapCount - 1, 1, true)});
+    rows.push_back({"Match rules  >", [this](int, bool wrap) { if (wrap) { settings_.save(SettingsPath()); rulesReturn_ = GameState::MpMenu; enterState(GameState::Rules); } }});
     rows.push_back({"Back", [&back](int, bool w) { if (w) back = true; }});
     mpMenu_.items.clear();
     for (auto& r : rows) mpMenu_.items.push_back(r.text);
@@ -217,8 +275,8 @@ void Game::updateMpMenu() {
 
     if (IsKeyPressed(KEY_ESCAPE)) back = true;
     int sel = std::clamp(mpMenu_.selected, 0, (int)rows.size() - 1);
-    if (IsKeyPressed(KEY_RIGHT) && (sel == 1 || sel == 4)) rows[sel].act(+1, false);
-    if (IsKeyPressed(KEY_LEFT) && (sel == 1 || sel == 4)) rows[sel].act(-1, false);
+    if (IsKeyPressed(KEY_RIGHT) && (sel == 1 || sel == 4 || sel == 5)) rows[sel].act(+1, false);
+    if (IsKeyPressed(KEY_LEFT) && (sel == 1 || sel == 4 || sel == 5)) rows[sel].act(-1, false);
     int r = mpMenu_.update();
     if (r >= 0 && r < (int)rows.size()) rows[r].act(+1, true);
     if (back && state_ == GameState::MpMenu) { settings_.save(SettingsPath()); enterState(GameState::MainMenu); }
@@ -369,6 +427,9 @@ void Game::draw() {
         break;
     case GameState::Setup:
         setupMenu_.draw("MATCH SETUP", kModeDesc[settings_.mode]);
+        break;
+    case GameState::Rules:
+        rulesMenu_.draw("MATCH RULES", rulesDesc_);
         break;
     case GameState::MpMenu: {
         std::string sub = mpEditing_

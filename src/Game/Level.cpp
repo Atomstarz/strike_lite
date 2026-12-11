@@ -19,7 +19,7 @@ void Level::addStairs(float x0, float x1, float zStart, float dirZ, int steps, M
 }
 
 Level::Level(int mapId) {
-    if (mapId == 1) buildBastion(); else buildCity();
+    if (mapId == 1) buildBastion(); else if (mapId == 2) buildEquinox(); else buildCity();
 }
 
 void Level::buildCity() {

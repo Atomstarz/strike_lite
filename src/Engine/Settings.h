@@ -40,7 +40,17 @@ struct Settings {
     int side = 0;                // 0 атака, 1 защита
     int enemyBots = 5;           // 2..5
     int allyBots = 4;            // 0..4
-    int roundsToWin = 6;         // 3..10
+    int roundsToWin = 6;         // 1..15
+    // Правила матча (0 = авто: по режиму / по типу матча)
+    int ruleRoundTime = 0;       // с; 0 = авто (разминирование 115, пуш 120, защита 150, 1v1 120)
+    int ruleFreeze = 0;          // с; 0 = авто (бот-матч 10, 1v1 6)
+    int ruleStartMoney = 0;      // $; 0 = авто (бот-матч 800, 1v1 3500)
+    int ruleRewardPct = 100;     // % от наград за раунд
+    int ruleBombTime = 40;       // с до взрыва
+    int rulePlantTime = 3;       // с установки бомбы
+    int ruleDefuseTime = 5;      // с разминирования (с набором — 60%)
+    int ruleCaptureTime = 14;    // с захвата зоны (пуш)
+    int ruleCoreHp = 600;        // прочность ядра (защита базы)
     // Мультиплеер 1v1
     std::string mpAddr = "127.0.0.1:27015";
     int mpPort = 27015;

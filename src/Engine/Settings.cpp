@@ -46,6 +46,9 @@ Settings Settings::load(const std::string& path) {
     getB("cross_dynamic", s.crossDynamic); getB("cross_dot", s.crossDot); getB("cross_outline", s.crossOutline); getB("cross_t", s.crossT);
     getI("difficulty", s.difficulty); getB("show_hints", s.showHints);
     getI("mode", s.mode); getI("map", s.map); getI("side", s.side); getI("enemy_bots", s.enemyBots); getI("ally_bots", s.allyBots); getI("rounds_to_win", s.roundsToWin);
+    getI("rule_round_time", s.ruleRoundTime); getI("rule_freeze", s.ruleFreeze); getI("rule_start_money", s.ruleStartMoney);
+    getI("rule_reward_pct", s.ruleRewardPct); getI("rule_bomb_time", s.ruleBombTime); getI("rule_plant_time", s.rulePlantTime);
+    getI("rule_defuse_time", s.ruleDefuseTime); getI("rule_capture_time", s.ruleCaptureTime); getI("rule_core_hp", s.ruleCoreHp);
     { auto it = kv.find("mp_addr"); if (it != kv.end() && !it->second.empty()) s.mpAddr = it->second; }
     getI("mp_port", s.mpPort);
 
@@ -71,7 +74,12 @@ Settings Settings::load(const std::string& path) {
     s.crossAlpha = std::clamp(s.crossAlpha, 50, 255);
     s.difficulty = std::clamp(s.difficulty, 0, 2); s.enemyColor = std::clamp(s.enemyColor, 0, 3);
     s.mode = std::clamp(s.mode, 0, 2); s.map = std::clamp(s.map, 0, 15); s.side = std::clamp(s.side, 0, 1);
-    s.enemyBots = std::clamp(s.enemyBots, 2, 5); s.allyBots = std::clamp(s.allyBots, 0, 4); s.roundsToWin = std::clamp(s.roundsToWin, 3, 10);
+    s.enemyBots = std::clamp(s.enemyBots, 2, 5); s.allyBots = std::clamp(s.allyBots, 0, 4); s.roundsToWin = std::clamp(s.roundsToWin, 1, 15);
+    s.ruleRoundTime = std::clamp(s.ruleRoundTime, 0, 600); s.ruleFreeze = std::clamp(s.ruleFreeze, 0, 60);
+    s.ruleStartMoney = std::clamp(s.ruleStartMoney, 0, 16000); s.ruleRewardPct = std::clamp(s.ruleRewardPct, 10, 250);
+    s.ruleBombTime = std::clamp(s.ruleBombTime, 10, 120); s.rulePlantTime = std::clamp(s.rulePlantTime, 1, 20);
+    s.ruleDefuseTime = std::clamp(s.ruleDefuseTime, 1, 30); s.ruleCaptureTime = std::clamp(s.ruleCaptureTime, 3, 120);
+    s.ruleCoreHp = std::clamp(s.ruleCoreHp, 100, 5000);
     s.mpPort = std::clamp(s.mpPort, 1024, 65535);
     return s;
 }
@@ -90,7 +98,11 @@ void Settings::save(const std::string& path) const {
       << "\ncross_dynamic=" << crossDynamic << "\ncross_dot=" << crossDot << "\ncross_outline=" << crossOutline << "\ncross_t=" << crossT
       << "\ndifficulty=" << difficulty << "\nshow_hints=" << showHints
       << "\nmode=" << mode << "\nmap=" << map << "\nside=" << side << "\nenemy_bots=" << enemyBots << "\nally_bots=" << allyBots
-      << "\nrounds_to_win=" << roundsToWin << "\nmp_addr=" << mpAddr << "\nmp_port=" << mpPort << "\n";
+      << "\nrounds_to_win=" << roundsToWin
+      << "\nrule_round_time=" << ruleRoundTime << "\nrule_freeze=" << ruleFreeze << "\nrule_start_money=" << ruleStartMoney
+      << "\nrule_reward_pct=" << ruleRewardPct << "\nrule_bomb_time=" << ruleBombTime << "\nrule_plant_time=" << rulePlantTime
+      << "\nrule_defuse_time=" << ruleDefuseTime << "\nrule_capture_time=" << ruleCaptureTime << "\nrule_core_hp=" << ruleCoreHp
+      << "\nmp_addr=" << mpAddr << "\nmp_port=" << mpPort << "\n";
     f << "keys_v=3\n";
     for (int i = 0; i < kActionCount; ++i) f << keyId[i] << "=" << keys[i] << "\n";
 }
