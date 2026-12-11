@@ -386,8 +386,10 @@ void Renderer::drawWorld(const Player& p, const Level& lv, const std::vector<Ene
     const int W = GetScreenWidth(), H = GetScreenHeight();
     float hy = H * 0.5f + std::tan(p.viewPitch()) / std::tan(fov_ * 0.5f * 0.0174533f) * H * 0.5f;
     hy = std::clamp(hy, 0.f, (float)H);
-    DrawRectangleGradientV(0, 0, W, (int)hy + 1, kSkyTop, kSkyHorizon);
-    DrawRectangle(0, (int)hy, W, H - (int)hy, kSkyHorizon);
+    auto C3 = [](const glm::vec3& v) { return Color{(unsigned char)(v.x * 255.f), (unsigned char)(v.y * 255.f), (unsigned char)(v.z * 255.f), 255}; };
+    const Color skyTop = C3(lv.atm.skyTop), skyHorizon = C3(lv.atm.fog);
+    DrawRectangleGradientV(0, 0, W, (int)hy + 1, skyTop, skyHorizon);
+    DrawRectangle(0, (int)hy, W, H - (int)hy, skyHorizon);
 
     Camera3D cam = makeCam(p, fov_);
     impl_->cone = culling::makeViewCone(p.eyePos(), p.aimDir(), fov_, (float)W / (float)H);
@@ -396,7 +398,12 @@ void Renderer::drawWorld(const Player& p, const Level& lv, const std::vector<Ene
 
     Shader& sh = impl_->shader;
     const bool lit = impl_->useShader;
-    if (lit) { float vp[3] = {cam.position.x, cam.position.y, cam.position.z}; SetShaderValue(sh, impl_->locView, vp, SHADER_UNIFORM_VEC3); }
+    if (lit) {
+        float vp[3] = {cam.position.x, cam.position.y, cam.position.z}; SetShaderValue(sh, impl_->locView, vp, SHADER_UNIFORM_VEC3);
+        SetShaderValue(sh, GetShaderLocation(sh, "sunDir"), &lv.atm.sun.x, SHADER_UNIFORM_VEC3);       // свет, туман и небо — у каждой карты свои
+        SetShaderValue(sh, GetShaderLocation(sh, "fogColor"), &lv.atm.fog.x, SHADER_UNIFORM_VEC3);
+        SetShaderValue(sh, GetShaderLocation(sh, "fogRange"), &lv.atm.fogRange.x, SHADER_UNIFORM_VEC2);
+    }
 
     BeginMode3D(cam);
     if (lit) BeginShaderMode(sh);

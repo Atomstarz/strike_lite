@@ -34,14 +34,25 @@ struct Zone {
     float radius;
 };
 
+// Атмосфера карты: свет, туман и небо (Renderer берёт её у уровня каждый кадр)
+struct Atmosphere {
+    glm::vec3 sun{-0.42f, -0.80f, -0.43f};            // направление солнца
+    glm::vec3 fog{178.f / 255, 202.f / 255, 226.f / 255};   // цвет тумана и горизонта
+    glm::vec3 skyTop{86.f / 255, 124.f / 255, 184.f / 255}; // верх неба
+    glm::vec2 fogRange{22.f, 78.f};
+};
+
 class Level {
 public:
     static constexpr float kHalfSize = 32.f;
     static constexpr float kStepHeight = 0.45f;   // авто-подъём на ступени до 18 u (как в CS)
 
-    static constexpr int kMapCount = 3;
-    static const char* mapName(int id) { return id == 1 ? "Bastion" : (id == 2 ? "Equinox" : "Old Town"); }
-    explicit Level(int mapId = 0);   // 0 — Old Town (первая карта), 1 — Bastion, 2 — Equinox (симметричная)
+    static constexpr int kMapCount = 4;
+    static const char* mapName(int id) {
+        switch (id) { case 1: return "Depot"; case 2: return "Silo"; case 3: return "Obelisk"; default: return "Citadel"; }
+    }
+    explicit Level(int mapId = 0);   // 0 Citadel (крепость), 1 Depot (склад), 2 Silo (реактор), 3 Obelisk (храм)
+    Atmosphere atm;                   // свет/туман/небо этой карты
     const std::vector<LevelBox>& boxes() const { return boxes_; }
     AABB coreBox() const { return boxes_[coreIdx_].box; }
     glm::vec3 coreCenter() const { return coreBox().center(); }
@@ -63,9 +74,11 @@ public:
     glm::vec3 atkCore[3];      // подходы атаки к ядру
 
 private:
-    void buildCity();      // Level.cpp: карта 0
-    void buildBastion();   // Level_Bastion.cpp: карта 1
-    void buildEquinox();   // Level_Equinox.cpp: карта 2
+    friend struct MapKit;  // помощники построения карт (MapKit.h)
+    void buildCitadel();   // Level_Citadel.cpp
+    void buildDepot();     // Level_Depot.cpp
+    void buildSilo();      // Level_Silo.cpp
+    void buildObelisk();   // Level_Obelisk.cpp
     void addBox(float cx, float cz, float sx, float sz, float h, Mat m, glm::vec3 color);
     void addBoxY(float x0, float y0, float z0, float x1, float y1, float z1, Mat m, glm::vec3 color);
     void addStairs(float x0, float x1, float zStart, float dirZ, int steps, Mat m, glm::vec3 color);
